@@ -1,0 +1,54 @@
+name: Geoportal live smoke (bundled HA client)
+on:
+  push:
+    branches: [fix/restore-working-geoportal-api]
+    paths:
+      - .github/workflows/geoportal-live-smoke.yml
+      - custom_components/gas_station_spain/gas_station_spain_api/**
+  workflow_dispatch:
+
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install minimal HTTP dependency
+        run: python -m pip install "aiohttp>=3.9,<4"
+      - name: Verify the embedded Geoportal client and twelve existing station IDs
+        env:
+          PYTHONPATH: custom_components/gas_station_spain
+        run: |
+          python - <<'PY'
+          import asyncio
+          from gas_station_spain_api import get_price, get_gas_station
+
+          # Public Geoportal station IDs from the existing HA configuration.
+          IDS = [13237, 14409, 6738, 15110, 14255, 13528,
+                 7070, 13672, 16206, 7138, 7275, 10267]
+
+          async def check(station_id, limiter):
+              async with limiter:
+                  station = await get_gas_station(station_id)
+                  price = await get_price(station_id, 1)
+                  assert station.id == station_id, f"Bad station ID: {station_id}"
+                  assert price is not None and 0.2 < price < 5.0, (
+                      f"No valid gasoline 95 price at {station_id}: {price}"
+                  )
+                  print(f"Geoportal station {station_id} OK: 95E5 {price:.3f} EUR/L")
+                  return price
+
+          async def main():
+              limiter = asyncio.Semaphore(3)
+              prices = await asyncio.wait_for(
+                  asyncio.gather(*(check(station_id, limiter) for station_id in IDS)),
+                  timeout=110,
+              )
+              assert len(prices) == 12
+              print("VERIFIED: 12/12 real station records and gasoline 95 prices")
+
+          asyncio.run(main())
+          PY
