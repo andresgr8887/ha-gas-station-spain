@@ -14,6 +14,4 @@ def test_geoportal_client_keeps_default_tls_cipher_policy():
     assert actual.check_hostname
     assert actual.minimum_version == normal.minimum_version
     assert actual.security_level == normal.security_level
-    assert {cipher["name"] for cipher in normal.get_ciphers()} == {
-        cipher["name"] for cipher in actual.get_ciphers()
-    }
+    assert {cipher["name"] for cipher in normal.get_ciphers()} == {cipher["name"] for cipher in actual.get_ciphers()}
