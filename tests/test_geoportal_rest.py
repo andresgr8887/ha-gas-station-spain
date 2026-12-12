@@ -1,4 +1,4 @@
-# pylint: disable=protected-access,unused-argument,missing-function-docstring,missing-class-docstring
+# pylint: disable=protected-access,unused-argument,missing-function-docstring,missing-class-docstring,redefined-outer-name
 """Regression tests for the original Geoportal JSON API, using offline fixtures."""
 
 from unittest.mock import AsyncMock
@@ -33,6 +33,7 @@ SEARCH_ITEM = {
 @pytest.fixture
 def geoportal(monkeypatch):
     """Provide legacy GET and POST response shapes without network access."""
+
     async def get(url, *, json_data=None, form_data=None):
         if url.endswith("/6738/busquedaEstacionPrecio"):
             return STATION
@@ -65,10 +66,7 @@ async def test_station_price_and_metadata_share_url(geoportal):
     assert station.longitude == -5.9
     assert station.address == "N-433, KM 884"
     assert price == 1.439
-    assert all(
-        call.args[0] == api._STATION_ENDPOINT.format(6738)
-        for call in geoportal.await_args_list
-    )
+    assert all(call.args[0] == api._STATION_ENDPOINT.format(6738) for call in geoportal.await_args_list)
 
 
 @pytest.mark.asyncio
@@ -99,9 +97,7 @@ async def test_provinces_and_municipalities(geoportal):
 @pytest.mark.asyncio
 async def test_station_search_keeps_json_post_filters(geoportal):
     """New stations are listed through the original nested response."""
-    stations = await api.get_gas_stations(
-        province_id=41, municipality_id=6138, product_id=1
-    )
+    stations = await api.get_gas_stations(province_id=41, municipality_id=6138, product_id=1)
     assert [station.id for station in stations] == [6738]
     assert stations[0].latitude == 37.5
     assert stations[0].longitude == -5.9
@@ -138,7 +134,8 @@ async def test_invalid_geoportal_json_rejected(monkeypatch):
 async def test_empty_station_search_is_valid(monkeypatch):
     """An explicitly empty station list is not a network error."""
     monkeypatch.setattr(
-        api, "_cached_json",
+        api,
+        "_cached_json",
         AsyncMock(return_value={"estaciones": []}),
     )
     assert await api.get_gas_stations(province_id=41) == []
