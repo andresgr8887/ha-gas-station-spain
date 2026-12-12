@@ -26,9 +26,7 @@ _MUNICIPALITIES_ENDPOINT = f"{_BASE_URL}/getMunicipios"
 CACHE_SECONDS = 900
 SERVER_ERROR_COOLDOWN_SECONDS = 120
 _EXTRA_CA_ENV = "GAS_STATION_SPAIN_EXTRA_CA"
-_DEFAULT_CERT_PATH = (
-    Path(__file__).resolve().parent / "certs" / "ACComponentesInformaticos.pem"
-)
+_DEFAULT_CERT_PATH = Path(__file__).resolve().parent / "certs" / "ACComponentesInformaticos.pem"
 
 
 def _build_ssl_context() -> ssl.SSLContext:
@@ -168,9 +166,7 @@ _cache_locks: dict[str, asyncio.Lock] = {}
 _server_errors: dict[str, tuple[float, int]] = {}
 
 
-def _cache_key(
-    url: str, *, json_data: dict | None = None, form_data: dict | None = None
-) -> str:
+def _cache_key(url: str, *, json_data: dict | None = None, form_data: dict | None = None) -> str:
     """Different POST filters must never share a response."""
     return json.dumps(
         {"url": url, "json": json_data, "form": form_data},
@@ -179,9 +175,7 @@ def _cache_key(
     )
 
 
-async def _fetch_json(
-    url: str, *, json_data: dict | None = None, form_data: dict | None = None
-) -> Any:
+async def _fetch_json(url: str, *, json_data: dict | None = None, form_data: dict | None = None) -> Any:
     """GET/POST JSON, always closing both response and client session.
 
     HTTP 5xx are not retried immediately: retries would overload the server.
@@ -205,9 +199,7 @@ async def _fetch_json(
         await session.close()
 
 
-async def _cached_json(
-    url: str, *, json_data: dict | None = None, form_data: dict | None = None
-) -> Any:
+async def _cached_json(url: str, *, json_data: dict | None = None, form_data: dict | None = None) -> Any:
     """Cache valid data and temporarily suppress repeated HTTP 5xx requests."""
     key = _cache_key(url, json_data=json_data, form_data=form_data)
     lock = _cache_locks.setdefault(key, asyncio.Lock())
@@ -220,9 +212,7 @@ async def _cached_json(
         if failed and now < failed[0]:
             raise GasStationServerUnavailableException(failed[1])
         try:
-            result = await _fetch_json(
-                url, json_data=json_data, form_data=form_data
-            )
+            result = await _fetch_json(url, json_data=json_data, form_data=form_data)
         except GasStationServerUnavailableException as error:
             _server_errors[key] = (
                 time.monotonic() + SERVER_ERROR_COOLDOWN_SECONDS,
@@ -247,9 +237,7 @@ async def get_gas_stations(
         json_data={
             "tipoEstacion": "EESS",
             "idProvincia": int(province_id) if province_id is not None else None,
-            "idMunicipio": (
-                int(municipality_id) if municipality_id is not None else None
-            ),
+            "idMunicipio": (int(municipality_id) if municipality_id is not None else None),
             "idProducto": int(product_id) if product_id is not None else None,
         },
     )
@@ -258,9 +246,7 @@ async def get_gas_stations(
     return [GasStation.from_list(item["estacion"]) for item in result["estaciones"]]
 
 
-async def get_gas_station(
-    station_id: int, municipality_id: int | None = None
-) -> GasStation:
+async def get_gas_station(station_id: int, municipality_id: int | None = None) -> GasStation:
     """Read station by its stable ID; municipality filter is not needed."""
     del municipality_id  # Kept for compatibility with the current HA component.
     data = await _cached_json(_STATION_ENDPOINT.format(int(station_id)))
@@ -269,9 +255,7 @@ async def get_gas_station(
     return GasStation.from_individual(data)
 
 
-async def get_price(
-    station_id: int, product_id: int, municipality_id: int | None = None
-) -> float | None:
+async def get_price(station_id: int, product_id: int, municipality_id: int | None = None) -> float | None:
     """Read a specific fuel from the same cached station JSON as metadata."""
     del municipality_id  # Kept for compatibility with the current HA component.
     data = await _cached_json(_STATION_ENDPOINT.format(int(station_id)))
@@ -291,20 +275,12 @@ async def get_provinces() -> list[Province]:
     data = await _cached_json(_PROVINCES_ENDPOINT)
     if not isinstance(data, dict) or not isinstance(data.get("provincias"), list):
         raise ValueError("Unexpected Geoportal provinces response")
-    return [
-        Province(id=str(item["id"]), name=str(item["nombre"]).title())
-        for item in data["provincias"]
-    ]
+    return [Province(id=str(item["id"]), name=str(item["nombre"]).title()) for item in data["provincias"]]
 
 
 async def get_municipalities(id_province: str) -> list[Municipality]:
     """Return original Geoportal municipality IDs and names."""
-    data = await _cached_json(
-        _MUNICIPALITIES_ENDPOINT, form_data={"idProvincia": str(id_province)}
-    )
+    data = await _cached_json(_MUNICIPALITIES_ENDPOINT, form_data={"idProvincia": str(id_province)})
     if not isinstance(data, list):
         raise ValueError("Unexpected Geoportal municipalities response")
-    return [
-        Municipality(id=str(item["id"]), name=str(item["desMunicipio"]).title())
-        for item in data
-    ]
+    return [Municipality(id=str(item["id"]), name=str(item["desMunicipio"]).title()) for item in data]
